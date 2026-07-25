@@ -35,6 +35,7 @@ end
 scriptStartTime = os.time()
 totalExecutions = 0
 startBounty = 0
+maxLevelSeen = 0
 
 -- Estado
 SoruInfinitoEnabled = false
@@ -680,10 +681,11 @@ TracersList = {}
 function CreateESP(character)
     if not character:FindFirstChild("Head") then return end
     local existing = character.Head:FindFirstChild("YeoESP")
-    if existing then existing:Destroy() end
+    if existing then return end -- Reuse existing BillboardGui to prevent flickering
 
     local p = Players:GetPlayerFromCharacter(character)
     if not p then return end
+    local hum = character:FindFirstChildOfClass("Humanoid")
 
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "YeoESP"
@@ -717,11 +719,12 @@ function CreateESP(character)
     Instance.new("UICorner", healthBg).CornerRadius = UDim.new(1, 0)
     healthBg.Parent = billboard
 
+    local hpPct = hum and (hum.Health / math.max(hum.MaxHealth, 1)) or 1
     local healthFill = Instance.new("Frame")
     healthFill.Name = "HealthFill"
-    healthFill.BackgroundColor3 = Color3.fromRGB(0, 255, 120)
+    healthFill.BackgroundColor3 = hpPct > 0.6 and Color3.fromRGB(0, 255, 120) or (hpPct > 0.3 and Color3.fromRGB(255, 200, 0) or Color3.fromRGB(255, 50, 50))
     healthFill.BorderSizePixel = 0
-    healthFill.Size = UDim2.new(1, 0, 1, 0)
+    healthFill.Size = UDim2.new(math.clamp(hpPct, 0, 1), 0, 1, 0)
     Instance.new("UICorner", healthFill).CornerRadius = UDim.new(1, 0)
     healthFill.Parent = healthBg
 
@@ -1680,6 +1683,16 @@ subTitle.Position = UDim2.new(0, 14, 0, 30)
 subTitle.BackgroundTransparency = 1
 subTitle.TextXAlignment = Enum.TextXAlignment.Left
 
+local tiktokLabel = Instance.new("TextLabel", mainFrame)
+tiktokLabel.Text = "tiktok: rivalsxrodx"
+tiktokLabel.Font = Enum.Font.GothamSemibold
+tiktokLabel.TextSize = 8
+tiktokLabel.TextColor3 = COLORS.TextGray
+tiktokLabel.Size = UDim2.new(0, 120, 0, 14)
+tiktokLabel.Position = UDim2.new(0.5, -60, 0, 10)
+tiktokLabel.BackgroundTransparency = 1
+tiktokLabel.ZIndex = 5
+
 local PagesContainer = Instance.new("Frame", mainFrame)
 PagesContainer.Size = UDim2.new(0, 320, 1, -55)
 PagesContainer.Position = UDim2.new(0, 125, 0, 45)
@@ -1702,6 +1715,7 @@ local function createScrollingPage()
 end
 
 local StatsPage = createScrollingPage()
+local AimbotPage = createScrollingPage()
 local CombatPage = createScrollingPage()
 local GlitchesPage = createScrollingPage()
 local CamLockPage = createScrollingPage()
@@ -1740,15 +1754,16 @@ Instance.new("UICorner", DropLabel).CornerRadius = UDim.new(0, 4)
 table.insert(themeTexts, DropLabel)
 
 local categories = {
-    { name = "Player Stats", page = StatsPage, y = 45 },
-    { name = "Combat Main", page = CombatPage, y = 73 },
-    { name = "Glitches", page = GlitchesPage, y = 101 },
-    { name = "Cam Lock", page = CamLockPage, y = 129 },
-    { name = "Soru Engine", page = SoruPage, y = 157 },
-    { name = "Appearance", page = AppearancePage, y = 185 },
-    { name = "Aim Blacklist", page = BlacklistPage, y = 213 },
-    { name = "Sacred VFX", page = SacredVFXPage, y = 241 },
-    { name = "Misc", page = MiscPage, y = 269 },
+    { name = "Player Stats", page = StatsPage, y = 42 },
+    { name = "Aimbot", page = AimbotPage, y = 67 },
+    { name = "Combat Main", page = CombatPage, y = 92 },
+    { name = "Glitches", page = GlitchesPage, y = 117 },
+    { name = "Cam Lock", page = CamLockPage, y = 142 },
+    { name = "Soru Engine", page = SoruPage, y = 167 },
+    { name = "Appearance", page = AppearancePage, y = 192 },
+    { name = "Aim Blacklist", page = BlacklistPage, y = 217 },
+    { name = "Sacred VFX", page = SacredVFXPage, y = 242 },
+    { name = "Misc", page = MiscPage, y = 267 },
 }
 
 local activeTabBtn = nil
@@ -1777,7 +1792,7 @@ for _, cat in ipairs(categories) do
         activeTabBtn = btn
         table.insert(themeTexts, btn)
         btn.TextColor3 = currentThemeColor
-        StatsPage.Visible = false; CombatPage.Visible = false; GlitchesPage.Visible = false
+        StatsPage.Visible = false; AimbotPage.Visible = false; CombatPage.Visible = false; GlitchesPage.Visible = false
         CamLockPage.Visible = false; SoruPage.Visible = false
         AppearancePage.Visible = false; BlacklistPage.Visible = false
         SacredVFXPage.Visible = false; MiscPage.Visible = false
@@ -2126,10 +2141,11 @@ spawn(function()
             local s = math.floor(elapsed % 60)
             local timeStr = string.format("%02d:%02d:%02d", h, m, s)
 
-            local levelVal = getGameStat("Level") or getGameStat("Nivel") or "..."
-            if type(levelVal) == "number" then levelVal = formatNumber(levelVal) end
+            local rawLvl = tonumber(getGameStat("Level") or getGameStat("Nivel")) or 0
+            if rawLvl > maxLevelSeen then maxLevelSeen = rawLvl end
+            local levelVal = maxLevelSeen > 0 and maxLevelSeen or rawLvl
             
-            levelLabel.Text = "Level: " .. tostring(levelVal)
+            levelLabel.Text = "Level: " .. formatNumber(levelVal)
             bountyLabel.Text = "Bounty: " .. (currBounty > 0 and formatNumber(currBounty) or "0")
             
             timeLbl.Text = "Time Used: " .. timeStr
@@ -2141,11 +2157,68 @@ spawn(function()
 end)
 
 
--- COMBAT MAIN TAB
-local c1 = createModuleCard("Silent Aim", 75, CombatPage)
-local setSilentPlayers, silentPlayersBtn = addToggleElement(c1, "Silent Players", SilentAimPlayersEnabled, 24, function(v) SilentAimPlayersEnabled = v end)
-local setSilentNpcs, silentNpcsBtn = addToggleElement(c1, "Silent NPCs", SilentAimNPCsEnabled, 48, function(v) SilentAimNPCsEnabled = v end)
+-- AIMBOT TAB (NUEVA CATEGORÍA PRINCIPAL)
+local aimbotCard = createModuleCard("Aimbot Settings", 245, AimbotPage)
+addToggleElement(aimbotCard, "Skill Aimbot", _G.G_SilentAimSkill or false, 24, function(v) _G.G_SilentAimSkill = v end)
+addToggleElement(aimbotCard, "M1 Aimbot", _G.G_SilentAimM1R or false, 48, function(v) _G.G_SilentAimM1R = v end)
 
+local setTeamCheckToggleState
+addToggleElement(aimbotCard, "Target Players", _G.G_SilentAimTargetPlayers or false, 72, function(v)
+    _G.G_SilentAimTargetPlayers = v
+    if v then
+        _G.G_SilentAimTeamCheck = true
+        if setTeamCheckToggleState then setTeamCheckToggleState(true) end
+    end
+end)
+addToggleElement(aimbotCard, "Target NPCs", _G.G_SilentAimTargetMobs or false, 96, function(v) _G.G_SilentAimTargetMobs = v end)
+
+setTeamCheckToggleState = addToggleElement(aimbotCard, "Team Check (Auto)", _G.G_SilentAimTeamCheck or false, 120, function(v) _G.G_SilentAimTeamCheck = v end)
+addToggleElement(aimbotCard, "Show Lock Line", _G.G_SilentAimShowLine or false, 144, function(v) _G.G_SilentAimShowLine = v end)
+addToggleElement(aimbotCard, "\240\159\144\137 Dragon Gun M1", _G.G_DragonGunM1 or false, 168, function(v) _G.G_DragonGunM1 = v end)
+
+local aimbotTargetSelectBtn = Instance.new("TextButton", aimbotCard)
+aimbotTargetSelectBtn.Size = UDim2.new(1, -20, 0, 22)
+aimbotTargetSelectBtn.Position = UDim2.new(0, 10, 0, 192)
+aimbotTargetSelectBtn.BackgroundColor3 = COLORS.Background
+aimbotTargetSelectBtn.Text = "🎯 Target: " .. (AimlockTargetPlayer or "Nearest")
+aimbotTargetSelectBtn.Font = Enum.Font.GothamBold
+aimbotTargetSelectBtn.TextSize = 8.5
+aimbotTargetSelectBtn.TextColor3 = currentThemeColor
+Instance.new("UICorner", aimbotTargetSelectBtn).CornerRadius = UDim.new(0, 4)
+table.insert(themeTexts, aimbotTargetSelectBtn)
+
+aimbotTargetSelectBtn.MouseButton1Click:Connect(function()
+    local plist = {"Nearest"}
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= player then table.insert(plist, p.Name) end
+    end
+    local currIdx = table.find(plist, AimlockTargetPlayer) or 1
+    local nextIdx = (currIdx % #plist) + 1
+    AimlockTargetPlayer = plist[nextIdx]
+    aimbotTargetSelectBtn.Text = "🎯 Target: " .. AimlockTargetPlayer
+end)
+
+local dragonWarnLabel = Instance.new("TextLabel", aimbotCard)
+dragonWarnLabel.Size = UDim2.new(1, -16, 0, 14)
+dragonWarnLabel.Position = UDim2.new(0, 8, 0, 220)
+dragonWarnLabel.BackgroundTransparency = 1
+dragonWarnLabel.Text = "⚠ Ban Risk / Riesgo de Ban"
+dragonWarnLabel.Font = Enum.Font.GothamBold
+dragonWarnLabel.TextSize = 8
+dragonWarnLabel.TextColor3 = Color3.fromRGB(255, 80, 50)
+dragonWarnLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local fovCard = createModuleCard("FOV Range (Screen Center)", 85, AimbotPage)
+addToggleElement(fovCard, "Show FOV Circle", _G.G_SilentAimShowFOV or false, 24, function(v) 
+    _G.G_SilentAimShowFOV = v 
+    if FOVCircle then FOVCircle.Visible = v end
+end)
+addStepper(fovCard, "FOV Radius:", 48, 10, 1500, 20, function() return _G.G_SilentAimFOV or 150 end, function(v) 
+    _G.G_SilentAimFOV = v 
+    if FOVCircle then FOVCircle.Radius = v end
+end, "px")
+
+-- COMBAT MAIN TAB
 local c2 = createModuleCard("Fast Attack", 90, CombatPage)
 addToggleElement(c2, "Fast Attack", FastAttackEnabled, 24, function(v) FastAttackEnabled = v; if v then StartFastAttack() end end)
 addStepper(c2, "Range:", 52, 100, 5000, 50, function() return FastAttackRange end, function(v) FastAttackRange = v end, "")
